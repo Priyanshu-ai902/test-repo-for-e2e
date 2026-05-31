@@ -1,7 +1,7 @@
-import { desc, eq, gte, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, or, sql } from "drizzle-orm";
 import { db, schema } from "../db";
-import { generateId } from "./utils";
 import { AuthorizationError, NotFoundError, ValidationError } from "../lib/errors";
+import { generateId } from "./utils";
 
 const { users, posts, comments, reports, auditLogs } = schema;
 
@@ -23,7 +23,27 @@ export async function listUsers(options: ListUsersOptions = {}) {
 	const limit = options.limit || 20;
 	const offset = options.offset || 0;
 
-	let query = db
+	// Build filter conditions
+	const filters: any[] = [];
+	if (options.searchQuery) {
+		const pattern = `%${options.searchQuery}%`;
+		filters.push(
+			or(
+				like(users.username, pattern),
+				like(users.displayName, pattern),
+				like(users.email, pattern),
+			),
+		);
+	}
+
+	if (options.roleFilter) {
+		filters.push(eq(users.role, options.roleFilter as "user" | "admin" | "moderator"));
+	}
+
+	const whereClause = filters.length > 0 ? and(...filters) : undefined;
+
+	// Fetch users
+	const result = await db
 		.select({
 			id: users.id,
 			email: users.email,
@@ -38,50 +58,54 @@ export async function listUsers(options: ListUsersOptions = {}) {
 			bannedReason: users.bannedReason,
 		})
 		.from(users)
-		.$dynamic();
+		.where(whereClause)
+		.orderBy(desc(users.createdAt))
+		.limit(limit)
+		.offset(offset);
 
-	if (options.searchQuery) {
-		const pattern = `%${options.searchQuery}%`;
-		query = query.where(
-			or(
-				like(users.username, pattern),
-				like(users.displayName, pattern),
-				like(users.email, pattern),
-			),
-		);
+	// Batch get counts if there are users
+	let usersWithCounts = result.map((u) => ({ ...u, postCount: 0, commentCount: 0 }));
+
+	if (result.length > 0) {
+		const userIds = result.map((u) => u.id);
+
+		// Batch post counts
+		const postCounts = await db
+			.select({
+				authorId: posts.authorId,
+				count: sql<number>`count(*)`,
+			})
+			.from(posts)
+			.where(inArray(posts.authorId, userIds))
+			.groupBy(posts.authorId);
+
+		// Batch comment counts
+		const commentCounts = await db
+			.select({
+				authorId: comments.authorId,
+				count: sql<number>`count(*)`,
+			})
+			.from(comments)
+			.where(inArray(comments.authorId, userIds))
+			.groupBy(comments.authorId);
+
+		// Create maps for quick lookup
+		const postCountMap = new Map(postCounts.map((c) => [c.authorId, c.count]));
+		const commentCountMap = new Map(commentCounts.map((c) => [c.authorId, c.count]));
+
+		usersWithCounts = result.map((user) => ({
+			...user,
+			postCount: postCountMap.get(user.id) || 0,
+			commentCount: commentCountMap.get(user.id) || 0,
+		}));
 	}
 
-	if (options.roleFilter) {
-		query = query.where(eq(users.role, options.roleFilter as "user" | "admin" | "moderator"));
-	}
-
-	const result = await query.orderBy(desc(users.createdAt)).limit(limit).offset(offset);
-
-	// Get post and comment counts
-	const usersWithCounts = await Promise.all(
-		result.map(async (user) => {
-			const postCount = await db
-				.select({ count: sql<number>`count(*)` })
-				.from(posts)
-				.where(eq(posts.authorId, user.id))
-				.get();
-
-			const commentCount = await db
-				.select({ count: sql<number>`count(*)` })
-				.from(comments)
-				.where(eq(comments.authorId, user.id))
-				.get();
-
-			return {
-				...user,
-				postCount: postCount?.count || 0,
-				commentCount: commentCount?.count || 0,
-			};
-		}),
-	);
-
-	// Get total count
-	const totalResult = await db.select({ count: sql<number>`count(*)` }).from(users).get();
+	// Get total count with filters applied
+	const totalResult = await db
+		.select({ count: sql<number>`count(*)` })
+		.from(users)
+		.where(whereClause)
+		.get();
 
 	return {
 		users: usersWithCounts,

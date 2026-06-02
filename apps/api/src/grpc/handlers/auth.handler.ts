@@ -76,12 +76,21 @@ export const authHandler: IAuthService = {
 			};
 		}
 
-		const auth = validateSessionToken(request.sessionToken);
-		return {
-			valid: true,
-			userId: auth.userId,
-			username: auth.username,
-			role: auth.role,
-		};
+		try {
+			const auth = validateSessionToken(request.sessionToken);
+			return {
+				valid: true,
+				userId: auth.userId,
+				username: auth.username,
+				role: auth.role,
+			};
+		} catch {
+			return {
+				valid: false,
+				userId: "",
+				username: "",
+				role: "",
+			};
+		}
 	}),
 };

@@ -21,10 +21,11 @@ vi.mock("../../../services/admin.service", () => ({
 // Mock the auth middleware
 vi.mock("../../../middleware/auth", () => ({
 	validateSessionToken: vi.fn(),
+	requireAuth: vi.fn(),
 	requireAdmin: vi.fn(),
 }));
 
-import { requireAdmin, validateSessionToken } from "../../../middleware/auth";
+import { requireAdmin, requireAuth, validateSessionToken } from "../../../middleware/auth";
 import {
 	banUser,
 	deleteCommentAdmin,
@@ -49,7 +50,7 @@ describe("AdminHandler", () => {
 	});
 
 	const mockAdminAuth = () => {
-		vi.mocked(validateSessionToken).mockReturnValue({
+		vi.mocked(requireAuth).mockReturnValue({
 			userId: "admin-123",
 			username: "admin",
 			role: "admin",
@@ -58,7 +59,7 @@ describe("AdminHandler", () => {
 	};
 
 	const mockUserAuth = () => {
-		vi.mocked(validateSessionToken).mockReturnValue({
+		vi.mocked(requireAuth).mockReturnValue({
 			userId: "user-123",
 			username: "testuser",
 			role: "user",
@@ -124,12 +125,12 @@ describe("AdminHandler", () => {
 			});
 		});
 
-		it("throws error for non-admin users", async () => {
+		it("returns error for non-admin users", async () => {
 			mockUserAuth();
 
-			await expect(adminHandler.listUsers({ sessionToken: "user-token" })).rejects.toThrow(
-				"Admin access required",
-			);
+			const result = await adminHandler.listUsers({ sessionToken: "user-token" });
+			expect(result.success).toBe(false);
+			expect(result.error).toBe("Admin access required");
 		});
 	});
 
@@ -389,12 +390,12 @@ describe("AdminHandler", () => {
 			expect(result.bannedUsers).toBe(15);
 		});
 
-		it("throws error for non-admin users", async () => {
+		it("returns error for non-admin users", async () => {
 			mockUserAuth();
 
-			await expect(adminHandler.getDashboardStats({ sessionToken: "user-token" })).rejects.toThrow(
-				"Admin access required",
-			);
+			const result = await adminHandler.getDashboardStats({ sessionToken: "user-token" });
+			expect(result.success).toBe(false);
+			expect(result.error).toBe("Admin access required");
 		});
 	});
 

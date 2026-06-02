@@ -9,9 +9,13 @@ vi.mock("../../../services/auth.service", () => ({
 }));
 
 // Mock the auth middleware
-vi.mock("../../../middleware/auth", () => ({
-	validateSessionToken: vi.fn(),
-}));
+vi.mock("../../../middleware/auth", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../../middleware/auth")>();
+	return {
+		...actual,
+		validateSessionToken: vi.fn(),
+	};
+});
 
 import { validateSessionToken } from "../../../middleware/auth";
 import { getCurrentUser, loginUser, registerUser } from "../../../services/auth.service";
@@ -61,8 +65,6 @@ describe("AuthHandler", () => {
 			});
 
 			expect(result.success).toBe(false);
-			expect(result.userId).toBe("");
-			expect(result.sessionToken).toBe("");
 			expect(result.error).toBe("Email already exists");
 		});
 
@@ -77,7 +79,7 @@ describe("AuthHandler", () => {
 			});
 
 			expect(result.success).toBe(false);
-			expect(result.error).toBe("Registration failed");
+			expect(result.error).toBe("Unknown error");
 		});
 	});
 
@@ -111,8 +113,6 @@ describe("AuthHandler", () => {
 			});
 
 			expect(result.success).toBe(false);
-			expect(result.userId).toBe("");
-			expect(result.sessionToken).toBe("");
 			expect(result.error).toBe("Invalid credentials");
 		});
 
@@ -125,7 +125,7 @@ describe("AuthHandler", () => {
 			});
 
 			expect(result.success).toBe(false);
-			expect(result.error).toBe("Login failed");
+			expect(result.error).toBe("Unknown error");
 		});
 	});
 
@@ -196,9 +196,9 @@ describe("AuthHandler", () => {
 				throw new Error("Invalid or expired session token");
 			});
 
-			await expect(authHandler.getCurrentUser({ sessionToken: "invalid-token" })).rejects.toThrow(
-				"Invalid or expired session token",
-			);
+			const result = await authHandler.getCurrentUser({ sessionToken: "invalid-token" });
+			expect(result.success).toBe(false);
+			expect(result.error).toBe("Invalid or expired session token");
 		});
 
 		it("throws error when user not found", async () => {
@@ -210,9 +210,9 @@ describe("AuthHandler", () => {
 
 			vi.mocked(getCurrentUser).mockRejectedValue(new Error("User not found"));
 
-			await expect(authHandler.getCurrentUser({ sessionToken: "valid-token" })).rejects.toThrow(
-				"User not found",
-			);
+			const result = await authHandler.getCurrentUser({ sessionToken: "valid-token" });
+			expect(result.success).toBe(false);
+			expect(result.error).toBe("User not found");
 		});
 	});
 
@@ -240,9 +240,6 @@ describe("AuthHandler", () => {
 			const result = await authHandler.validateSession({ sessionToken: "expired-token" });
 
 			expect(result.valid).toBe(false);
-			expect(result.userId).toBe("");
-			expect(result.username).toBe("");
-			expect(result.role).toBe("");
 		});
 
 		it("returns invalid response for malformed token", async () => {

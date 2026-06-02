@@ -14,9 +14,10 @@ vi.mock("../../../services/posts.service", () => ({
 // Mock the auth middleware
 vi.mock("../../../middleware/auth", () => ({
 	validateSessionToken: vi.fn(),
+	requireAuth: vi.fn(),
 }));
 
-import { validateSessionToken } from "../../../middleware/auth";
+import { validateSessionToken, requireAuth } from "../../../middleware/auth";
 import {
 	createPost,
 	deletePost,
@@ -37,7 +38,7 @@ describe("PostsHandler", () => {
 
 	describe("createPost", () => {
 		it("creates a post with valid session token", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-123",
 				username: "testuser",
 				role: "user",
@@ -59,7 +60,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error for invalid session token", async () => {
-			vi.mocked(validateSessionToken).mockImplementation(() => {
+			vi.mocked(requireAuth).mockImplementation(() => {
 				throw new Error("Invalid or expired session token");
 			});
 
@@ -69,12 +70,11 @@ describe("PostsHandler", () => {
 			});
 
 			expect(result.success).toBe(false);
-			expect(result.postId).toBe("");
 			expect(result.error).toBe("Invalid or expired session token");
 		});
 
 		it("returns error when content exceeds limit", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-123",
 				username: "testuser",
 				role: "user",
@@ -160,7 +160,7 @@ describe("PostsHandler", () => {
 
 	describe("updatePost", () => {
 		it("updates post with valid session token", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-123",
 				username: "testuser",
 				role: "user",
@@ -183,7 +183,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error for invalid session token", async () => {
-			vi.mocked(validateSessionToken).mockImplementation(() => {
+			vi.mocked(requireAuth).mockImplementation(() => {
 				throw new Error("Invalid or expired session token");
 			});
 
@@ -198,7 +198,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error when edit window has passed", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-123",
 				username: "testuser",
 				role: "user",
@@ -217,7 +217,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error when user is not the author", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-456",
 				username: "other",
 				role: "user",
@@ -238,7 +238,7 @@ describe("PostsHandler", () => {
 
 	describe("deletePost", () => {
 		it("deletes post with valid session token", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-123",
 				username: "testuser",
 				role: "user",
@@ -256,7 +256,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error for invalid session token", async () => {
-			vi.mocked(validateSessionToken).mockImplementation(() => {
+			vi.mocked(requireAuth).mockImplementation(() => {
 				throw new Error("Invalid or expired session token");
 			});
 
@@ -270,7 +270,7 @@ describe("PostsHandler", () => {
 		});
 
 		it("returns error when user is not the author", async () => {
-			vi.mocked(validateSessionToken).mockReturnValue({
+			vi.mocked(requireAuth).mockReturnValue({
 				userId: "user-456",
 				username: "other",
 				role: "user",

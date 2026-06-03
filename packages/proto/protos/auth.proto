@@ -6,6 +6,7 @@ import "common.proto";
 service AuthService {
   rpc Register(RegisterRequest) returns (AuthResponse);
   rpc Login(LoginRequest) returns (AuthResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (AuthResponse);
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
   rpc ValidateSession(ValidateSessionRequest) returns (ValidateSessionResponse);
@@ -23,11 +24,16 @@ message LoginRequest {
   string password = 2;
 }
 
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
 message AuthResponse {
   bool success = 1;
   string user_id = 2;
-  string session_token = 3;
-  optional string error = 4;
+  string access_token = 3;
+  string refresh_token = 4;
+  optional string error = 5;
 }
 
 message LogoutRequest {

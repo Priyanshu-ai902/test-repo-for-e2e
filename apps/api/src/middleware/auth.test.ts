@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { createSessionToken, validateSessionToken } from "./auth";
 import jwt from "jsonwebtoken";
+import { describe, expect, it } from "vitest";
+import { createSessionToken, validateSessionToken } from "./auth";
 
 describe("Auth Middleware", () => {
 	const testContext = {
@@ -12,7 +12,7 @@ describe("Auth Middleware", () => {
 	it("should create and validate a session token", () => {
 		const token = createSessionToken(testContext);
 		const validated = validateSessionToken(token);
-		
+
 		expect(validated.userId).toBe(testContext.userId);
 		expect(validated.username).toBe(testContext.username);
 		expect(validated.role).toBe(testContext.role);
@@ -21,7 +21,7 @@ describe("Auth Middleware", () => {
 	it("should include issuer and audience in the token", () => {
 		const token = createSessionToken(testContext);
 		const decoded = jwt.decode(token) as any;
-		
+
 		expect(decoded.iss).toBe("chirp-api");
 		expect(decoded.aud).toBe("chirp-client");
 	});
@@ -35,7 +35,7 @@ describe("Auth Middleware", () => {
 			issuer: "wrong-issuer",
 			audience: "chirp-client",
 		});
-		
+
 		expect(() => validateSessionToken(token)).toThrow("Invalid or expired session token");
 	});
 
@@ -44,7 +44,7 @@ describe("Auth Middleware", () => {
 			issuer: "chirp-api",
 			audience: "wrong-audience",
 		});
-		
+
 		expect(() => validateSessionToken(token)).toThrow("Invalid or expired session token");
 	});
 
@@ -53,7 +53,7 @@ describe("Auth Middleware", () => {
 			issuer: "chirp-api",
 			audience: "chirp-client",
 		});
-		
+
 		expect(() => validateSessionToken(token)).toThrow("Invalid or expired session token");
 	});
 });

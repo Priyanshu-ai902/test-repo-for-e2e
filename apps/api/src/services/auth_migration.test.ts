@@ -1,8 +1,8 @@
-import { describe, expect, it, beforeEach } from "vitest";
-import { db, schema } from "../db";
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { db, schema } from "../db";
 import { loginUser } from "./auth.service";
-import { createHash } from "crypto";
 import { generateId } from "./utils";
 
 const { users } = schema;
@@ -16,7 +16,7 @@ describe("Auth Migration Integration", () => {
 
 		// Manually insert a user with a legacy SHA-256 hash
 		const hasher = createHash("sha256");
-		hasher.update(password + "salt");
+		hasher.update(`${password}salt`);
 		const legacyHash = hasher.digest("hex");
 
 		await db.insert(users).values({
@@ -53,9 +53,9 @@ describe("Auth Migration Integration", () => {
 	it("should reject login if legacy password is incorrect", async () => {
 		const password = "legacyPassword123";
 		const email = "wrong@example.com";
-		
+
 		const hasher = createHash("sha256");
-		hasher.update(password + "salt");
+		hasher.update(`${password}salt`);
 		const legacyHash = hasher.digest("hex");
 
 		await db.insert(users).values({
@@ -67,9 +67,11 @@ describe("Auth Migration Integration", () => {
 			role: "user",
 		});
 
-		await expect(loginUser({
-			email,
-			password: "notTheCorrectPassword",
-		})).rejects.toThrow("Invalid email or password");
+		await expect(
+			loginUser({
+				email,
+				password: "notTheCorrectPassword",
+			}),
+		).rejects.toThrow("Invalid email or password");
 	});
 });

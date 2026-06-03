@@ -1,8 +1,8 @@
 import type { IFeedService, PostResponse } from "@chirp/proto";
-import { validateSessionToken, requireAuth } from "../../middleware/auth";
+import { wrapHandler } from "../../lib/grpc-wrapper";
+import { requireAuth, validateSessionToken } from "../../middleware/auth";
 import { getExploreFeed, getHomeFeed } from "../../services/feed.service";
 import { toProtoTimestamp } from "../../services/utils";
-import { wrapHandler } from "../../lib/grpc-wrapper";
 
 function toPostResponse(post: any): PostResponse {
 	return {

@@ -25,7 +25,7 @@ vi.mock("../../../middleware/auth", () => ({
 	requireAdmin: vi.fn(),
 }));
 
-import { requireAdmin, requireAuth, validateSessionToken } from "../../../middleware/auth";
+import { requireAdmin, requireAuth } from "../../../middleware/auth";
 import {
 	banUser,
 	deleteCommentAdmin,

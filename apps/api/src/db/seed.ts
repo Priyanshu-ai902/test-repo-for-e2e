@@ -1,7 +1,8 @@
 import { generateId, hashPassword } from "../services/utils";
 import { db, schema } from "./index";
 
-const { users, posts, comments, likes, follows, auditLogs, reports, notifications, bookmarks } = schema;
+const { users, posts, comments, likes, follows, auditLogs, reports, notifications, bookmarks } =
+	schema;
 
 async function seed() {
 	console.log("Seeding database...");

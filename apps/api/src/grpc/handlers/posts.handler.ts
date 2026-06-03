@@ -1,4 +1,6 @@
 import type { IPostsService, PostResponse } from "@chirp/proto";
+import { ValidationError } from "../../lib/errors";
+import { wrapHandler } from "../../lib/grpc-wrapper";
 import { requireAuth, validateSessionToken } from "../../middleware/auth";
 import {
 	createPost,
@@ -9,8 +11,6 @@ import {
 	updatePost,
 } from "../../services/posts.service";
 import { toProtoTimestamp } from "../../services/utils";
-import { wrapHandler } from "../../lib/grpc-wrapper";
-import { ValidationError } from "../../lib/errors";
 
 function toPostResponse(post: any): PostResponse {
 	return {

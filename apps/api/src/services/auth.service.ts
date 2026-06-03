@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db";
-import { type AuthContext, createSessionToken } from "../middleware/auth";
+import { AuthenticationError, ConflictError, NotFoundError } from "../lib/errors";
+import type { AuthContext } from "../middleware/auth";
+import { issueTokenPair } from "./auth/refresh-token";
 import { generateId, hashPassword, verifyPassword } from "./utils";
-import { ConflictError, AuthenticationError, NotFoundError } from "../lib/errors";
 
 const { users } = schema;
 
@@ -11,11 +12,13 @@ export interface RegisterInput {
 	username: string;
 	displayName: string;
 	password: string;
+	ipAddress?: string;
 }
 
 export interface LoginInput {
 	email: string;
 	password: string;
+	ipAddress?: string;
 }
 
 export async function registerUser(input: RegisterInput) {
@@ -51,14 +54,17 @@ export async function registerUser(input: RegisterInput) {
 		role: "user",
 	});
 
-	// Create session token
-	const sessionToken = createSessionToken({
-		userId,
-		username: input.username,
-		role: "user",
-	});
+	// Create token pair
+	const { accessToken, refreshToken } = await issueTokenPair(
+		{
+			userId,
+			username: input.username,
+			role: "user",
+		},
+		input.ipAddress,
+	);
 
-	return { userId, sessionToken };
+	return { userId, accessToken, refreshToken };
 }
 
 export async function loginUser(input: LoginInput) {
@@ -87,14 +93,17 @@ export async function loginUser(input: LoginInput) {
 		console.log(`Successfully upgraded password hash for user: ${user.username}`);
 	}
 
-	// Create session token
-	const sessionToken = createSessionToken({
-		userId: user.id,
-		username: user.username,
-		role: user.role as AuthContext["role"],
-	});
+	// Create token pair
+	const { accessToken, refreshToken } = await issueTokenPair(
+		{
+			userId: user.id,
+			username: user.username,
+			role: user.role as AuthContext["role"],
+		},
+		input.ipAddress,
+	);
 
-	return { userId: user.id, sessionToken };
+	return { userId: user.id, accessToken, refreshToken };
 }
 
 export async function getCurrentUser(userId: string) {

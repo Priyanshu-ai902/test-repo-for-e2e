@@ -144,9 +144,7 @@ export async function getPostComments(postId: string, userId?: string) {
 
 	return topLevelComments.map((comment) => ({
 		...comment,
-		replies: replies
-			.filter((r) => r.parentId === comment.id)
-			.map((r) => ({ ...r, replies: [] })),
+		replies: replies.filter((r) => r.parentId === comment.id).map((r) => ({ ...r, replies: [] })),
 	}));
 }
 

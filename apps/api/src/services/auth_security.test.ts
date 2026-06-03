@@ -1,11 +1,11 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { loginUser, registerUser } from "./auth.service";
-import { hashPassword, verifyPassword } from "./utils";
-import { createSessionToken, validateSessionToken } from "../middleware/auth";
-import { db, schema } from "../db";
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { createHash } from "crypto";
 import jwt from "jsonwebtoken";
+import { beforeEach, describe, expect, it } from "vitest";
+import { db, schema } from "../db";
+import { validateSessionToken } from "../middleware/auth";
+import { loginUser } from "./auth.service";
+import { hashPassword, verifyPassword } from "./utils";
 
 const { users } = schema;
 
@@ -39,7 +39,7 @@ describe("Auth Security & Migration", () => {
 			// 1. Create a user with a legacy SHA-256 hash
 			const userId = `legacy-${Date.now()}`;
 			const legacyHasher = createHash("sha256");
-			legacyHasher.update(password + "salt");
+			legacyHasher.update(`${password}salt`);
 			const legacyHash = legacyHasher.digest("hex");
 
 			await db.insert(users).values({
@@ -63,16 +63,16 @@ describe("Auth Security & Migration", () => {
 			const userAfter = await db.select().from(users).where(eq(users.id, userId)).get();
 			expect(userAfter?.passwordHash).not.toBe(legacyHash);
 			expect(userAfter?.passwordHash.startsWith("$argon2id$")).toBe(true);
-			
+
 			// 5. Verify it still works with the same password
-			const { valid } = await verifyPassword(password, userAfter!.passwordHash);
+			const { valid } = await verifyPassword(password, userAfter?.passwordHash);
 			expect(valid).toBe(true);
 		});
 
 		it("should NOT migrate hash if password is incorrect", async () => {
 			const userId = `legacy-fail-${Date.now()}`;
 			const legacyHasher = createHash("sha256");
-			legacyHasher.update(password + "salt");
+			legacyHasher.update(`${password}salt`);
 			const legacyHash = legacyHasher.digest("hex");
 
 			await db.insert(users).values({
@@ -85,8 +85,9 @@ describe("Auth Security & Migration", () => {
 			});
 
 			// Try login with wrong password
-			await expect(loginUser({ email: "fail@test.com", password: "wrong-password" }))
-				.rejects.toThrow("Invalid email or password");
+			await expect(
+				loginUser({ email: "fail@test.com", password: "wrong-password" }),
+			).rejects.toThrow("Invalid email or password");
 
 			// Verify hash is still legacy
 			const userAfter = await db.select().from(users).where(eq(users.id, userId)).get();
@@ -106,7 +107,7 @@ describe("Auth Security & Migration", () => {
 				issuer: "chirp-api",
 				audience: "chirp-client",
 			});
-			
+
 			expect(() => validateSessionToken(spoofedToken)).toThrow("Invalid or expired session token");
 		});
 
@@ -114,9 +115,11 @@ describe("Auth Security & Migration", () => {
 			// jsonwebtoken doesn't easily let you sign with 'none' unless you use specific options,
 			// but we can manually craft one or use the library's features if possible.
 			// Most modern JWT libraries reject 'none' by default if a secret is expected.
-			const token = jwt.sign(testContext, "test-secret-only-for-tests-1234567890", { algorithm: 'HS256' });
-			const parts = token.split('.');
-			const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+			const token = jwt.sign(testContext, "test-secret-only-for-tests-1234567890", {
+				algorithm: "HS256",
+			});
+			const parts = token.split(".");
+			const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
 			const noneToken = `${header}.${parts[1]}.`;
 
 			expect(() => validateSessionToken(noneToken)).toThrow("Invalid or expired session token");

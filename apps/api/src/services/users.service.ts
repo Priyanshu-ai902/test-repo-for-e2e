@@ -24,7 +24,7 @@ export async function getUser(username: string, requesterId?: string) {
 			followerCount: sql<number>`(SELECT count(*) FROM ${follows} WHERE ${follows.followingId} = ${users.id})`,
 			followingCount: sql<number>`(SELECT count(*) FROM ${follows} WHERE ${follows.followerId} = ${users.id})`,
 			postCount: sql<number>`(SELECT count(*) FROM ${posts} WHERE ${posts.authorId} = ${users.id})`,
-			isFollowing: requesterId 
+			isFollowing: requesterId
 				? sql<number>`CASE WHEN EXISTS(SELECT 1 FROM ${follows} WHERE ${follows.followerId} = ${requesterId} AND ${follows.followingId} = ${users.id}) THEN 1 ELSE 0 END`
 				: sql<number>`0`,
 		})

@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../db";
+import { AuthorizationError, NotFoundError, ValidationError } from "../lib/errors";
 import { processMentions } from "./mentions.service";
 import { generateId } from "./utils";
-import { ValidationError, NotFoundError, AuthorizationError } from "../lib/errors";
 
 const { posts, users, likes, comments } = schema;
 
@@ -63,7 +63,7 @@ export async function enrichPosts<T extends { id: string }>(
 			.select({ postId: likes.postId })
 			.from(likes)
 			.where(and(eq(likes.userId, userId), inArray(likes.postId, postIds)));
-		
+
 		for (const like of likedPosts) {
 			if (like.postId) userLikes.add(like.postId);
 		}

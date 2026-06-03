@@ -3,7 +3,14 @@
 	"tasks": {
 		"build": {
 			"dependsOn": ["^build", "proto:generate"],
-			"outputs": ["dist/**", ".output/**", ".vinxi/**", ".tanstack/**", "generated/**", "public/generated/**"]
+			"outputs": [
+				"dist/**",
+				".output/**",
+				".vinxi/**",
+				".tanstack/**",
+				"generated/**",
+				"public/generated/**"
+			]
 		},
 		"dev": {
 			"cache": false,

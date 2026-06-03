@@ -17,7 +17,7 @@ vi.mock("../../../middleware/auth", () => ({
 	requireAuth: vi.fn(),
 }));
 
-import { validateSessionToken, requireAuth } from "../../../middleware/auth";
+import { requireAuth, validateSessionToken } from "../../../middleware/auth";
 import {
 	createPost,
 	deletePost,

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { processMentions } from "./mentions.service";
 import { createNotification } from "./notifications.service";
@@ -13,27 +13,49 @@ export interface CreateCommentInput {
 	parentId?: string;
 }
 
-async function getCommentLikeInfo(commentId: string, userId?: string) {
-	const likesResult = await db
-		.select({ count: sql<number>`count(*)` })
-		.from(likes)
-		.where(eq(likes.commentId, commentId))
-		.get();
-
-	let isLiked = false;
-	if (userId) {
-		const likeStatus = await db
-			.select()
-			.from(likes)
-			.where(and(eq(likes.commentId, commentId), eq(likes.userId, userId)))
-			.get();
-		isLiked = !!likeStatus;
+/**
+ * Batch enrich comments with like counts and like status
+ */
+export async function enrichComments<T extends { id: string }>(
+	commentsArray: T[],
+	userId?: string,
+): Promise<(T & { likeCount: number; isLiked: boolean })[]> {
+	if (commentsArray.length === 0) {
+		return [];
 	}
 
-	return {
-		likeCount: likesResult?.count || 0,
-		isLiked,
-	};
+	const commentIds = commentsArray.map((c) => c.id);
+
+	// Batch fetch like counts
+	const likeCounts = await db
+		.select({
+			commentId: likes.commentId,
+			count: sql<number>`count(*)`,
+		})
+		.from(likes)
+		.where(inArray(likes.commentId, commentIds))
+		.groupBy(likes.commentId);
+
+	// Batch fetch like status for current user
+	const userLikes = new Set<string>();
+	if (userId) {
+		const likedComments = await db
+			.select({ commentId: likes.commentId })
+			.from(likes)
+			.where(and(eq(likes.userId, userId), inArray(likes.commentId, commentIds)));
+
+		for (const like of likedComments) {
+			if (like.commentId) userLikes.add(like.commentId);
+		}
+	}
+
+	const likeCountMap = new Map(likeCounts.map((c) => [c.commentId!, c.count]));
+
+	return commentsArray.map((comment) => ({
+		...comment,
+		likeCount: likeCountMap.get(comment.id) || 0,
+		isLiked: userLikes.has(comment.id),
+	}));
 }
 
 export async function createComment(input: CreateCommentInput) {
@@ -91,8 +113,8 @@ export async function createComment(input: CreateCommentInput) {
 }
 
 export async function getPostComments(postId: string, userId?: string) {
-	// Get top-level comments
-	const topLevelComments = await db
+	// Get all comments for the post in one query (including replies)
+	const allComments = await db
 		.select({
 			id: comments.id,
 			content: comments.content,
@@ -107,47 +129,23 @@ export async function getPostComments(postId: string, userId?: string) {
 		})
 		.from(comments)
 		.leftJoin(users, eq(comments.authorId, users.id))
-		.where(and(eq(comments.postId, postId), isNull(comments.parentId)));
+		.where(eq(comments.postId, postId));
 
-	// Get all comments with their replies
-	const commentsWithReplies = await Promise.all(
-		topLevelComments.map(async (comment) => {
-			const likeInfo = await getCommentLikeInfo(comment.id, userId);
+	if (allComments.length === 0) {
+		return [];
+	}
 
-			// Get replies
-			const replies = await db
-				.select({
-					id: comments.id,
-					content: comments.content,
-					createdAt: comments.createdAt,
-					parentId: comments.parentId,
-					author: {
-						id: users.id,
-						username: users.username,
-						displayName: users.displayName,
-						avatarUrl: users.avatarUrl,
-					},
-				})
-				.from(comments)
-				.leftJoin(users, eq(comments.authorId, users.id))
-				.where(eq(comments.parentId, comment.id));
+	// Batch enrich all comments with like info
+	const enrichedComments = await enrichComments(allComments, userId);
 
-			const repliesWithLikes = await Promise.all(
-				replies.map(async (reply) => {
-					const replyLikeInfo = await getCommentLikeInfo(reply.id, userId);
-					return { ...reply, ...replyLikeInfo, replies: [] };
-				}),
-			);
+	// Build the nested structure (one level deep as per business rules)
+	const topLevelComments = enrichedComments.filter((c) => !c.parentId);
+	const replies = enrichedComments.filter((c) => c.parentId);
 
-			return {
-				...comment,
-				...likeInfo,
-				replies: repliesWithLikes,
-			};
-		}),
-	);
-
-	return commentsWithReplies;
+	return topLevelComments.map((comment) => ({
+		...comment,
+		replies: replies.filter((r) => r.parentId === comment.id).map((r) => ({ ...r, replies: [] })),
+	}));
 }
 
 export async function deleteComment(commentId: string, userId: string) {

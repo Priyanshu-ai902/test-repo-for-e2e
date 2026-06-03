@@ -74,6 +74,7 @@ import type {
 	PostsResponse,
 	// Auth
 	RegisterRequest,
+	RefreshTokenRequest,
 	ReportResponse,
 	ReviewReportRequest,
 	ReviewReportResponse,
@@ -106,6 +107,7 @@ import type {
 export interface IAuthService {
 	register(request: RegisterRequest): Promise<AuthResponse>;
 	login(request: LoginRequest): Promise<AuthResponse>;
+	refreshToken(request: RefreshTokenRequest): Promise<AuthResponse>;
 	logout(request: LogoutRequest): Promise<LogoutResponse>;
 	getCurrentUser(request: GetCurrentUserRequest): Promise<UserResponse>;
 	validateSession(request: ValidateSessionRequest): Promise<ValidateSessionResponse>;

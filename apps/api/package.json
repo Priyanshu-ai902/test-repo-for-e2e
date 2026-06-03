@@ -28,7 +28,8 @@
 		"argon2": "^0.44.0",
 		"drizzle-orm": "^0.45.1",
 		"elysia": "^1.2.25",
-		"jsonwebtoken": "^9.0.2"
+		"jsonwebtoken": "^9.0.2",
+		"zod": "^4.4.3"
 	},
 	"devDependencies": {
 		"@types/jsonwebtoken": "^9.0.9",

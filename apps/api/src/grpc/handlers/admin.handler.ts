@@ -4,7 +4,9 @@ import type {
 	IAdminService,
 	ReportResponse,
 } from "@chirp/proto";
-import { requireAdmin, validateSessionToken } from "../../middleware/auth";
+import { wrapHandler } from "../../lib/grpc-wrapper";
+import { validateSessionToken } from "../../middleware/auth";
+import { requireAdmin, requireStaff } from "../../middleware/rbac";
 import {
 	banUser,
 	deleteCommentAdmin,
@@ -21,7 +23,6 @@ import {
 	updateUserRole,
 } from "../../services/admin.service";
 import { toProtoTimestamp } from "../../services/utils";
-import { wrapHandler } from "../../lib/grpc-wrapper";
 
 function toAdminUserResponse(user: any): AdminUserResponse {
 	return {
@@ -74,7 +75,7 @@ function toAuditLogResponse(log: any): AuditLogResponse {
 export const adminHandler: IAdminService = {
 	listUsers: wrapHandler("admin.listUsers", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		const result = await listUsers({
 			limit: request.pagination?.limit || 20,
@@ -91,7 +92,7 @@ export const adminHandler: IAdminService = {
 
 	getUserDetails: wrapHandler("admin.getUserDetails", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		const user = await getUserDetails(request.userId);
 
@@ -102,7 +103,7 @@ export const adminHandler: IAdminService = {
 
 	banUser: wrapHandler("admin.banUser", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		await banUser(request.userId, request.reason, auth.userId);
 
@@ -111,7 +112,7 @@ export const adminHandler: IAdminService = {
 
 	unbanUser: wrapHandler("admin.unbanUser", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		await unbanUser(request.userId, auth.userId);
 
@@ -138,7 +139,7 @@ export const adminHandler: IAdminService = {
 
 	deletePostAdmin: wrapHandler("admin.deletePostAdmin", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		await deletePostAdmin(request.postId, request.reason, auth.userId);
 
@@ -147,7 +148,7 @@ export const adminHandler: IAdminService = {
 
 	deleteCommentAdmin: wrapHandler("admin.deleteCommentAdmin", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		await deleteCommentAdmin(request.commentId, request.reason, auth.userId);
 
@@ -156,7 +157,7 @@ export const adminHandler: IAdminService = {
 
 	listReports: wrapHandler("admin.listReports", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		const result = await listReports({
 			limit: request.pagination?.limit || 20,
@@ -173,7 +174,7 @@ export const adminHandler: IAdminService = {
 
 	getReport: wrapHandler("admin.getReport", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		const report = await getReport(request.reportId);
 
@@ -182,7 +183,7 @@ export const adminHandler: IAdminService = {
 
 	reviewReport: wrapHandler("admin.reviewReport", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		await reviewReport(request.reportId, request.action, auth.userId, request.notes || undefined);
 
@@ -191,7 +192,7 @@ export const adminHandler: IAdminService = {
 
 	getDashboardStats: wrapHandler("admin.getDashboardStats", async (request) => {
 		const auth = validateSessionToken(request.sessionToken);
-		requireAdmin(auth);
+		requireStaff(auth);
 
 		const stats = await getDashboardStats();
 

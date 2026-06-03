@@ -1,5 +1,5 @@
+import { createHash } from "node:crypto";
 import { hash, verify } from "argon2";
-import { createHash } from "crypto";
 
 /**
  * Generate a simple ID
@@ -13,7 +13,7 @@ export function generateId(): string {
  */
 async function hashPasswordLegacy(password: string): Promise<string> {
 	const hash = createHash("sha256");
-	hash.update(password + "salt");
+	hash.update(`${password}salt`);
 	return hash.digest("hex");
 }
 
@@ -34,7 +34,10 @@ export async function hashPassword(password: string): Promise<string> {
 /**
  * Verify password against hash, supporting both legacy SHA-256 and Argon2id
  */
-export async function verifyPassword(password: string, hashedPassword: string): Promise<{
+export async function verifyPassword(
+	password: string,
+	hashedPassword: string,
+): Promise<{
 	valid: boolean;
 	needsUpgrade: boolean;
 }> {

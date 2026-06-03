@@ -57,7 +57,8 @@ After running the seed script:
 ### User Application
 
 #### Core Features
-- **Authentication** - Email/password registration, login, session management
+- **Authentication** - Email/password registration, login, dual-token JWT (Access + Refresh), session management with token rotation
+- **Security** - Role-Based Access Control (RBAC), automatic expired token cleanup, Argon2id password hashing
 - **Posts (Chirps)** - Create, edit (within 5 min), delete text posts (max 280 chars)
 - **Comments** - Add/delete comments, nested threads (1 level deep)
 - **Likes** - Like/unlike posts and comments
@@ -200,6 +201,16 @@ pnpm run test:e2e         # Run E2E tests only (client apps)
 - `notifications` - User notifications
 - `reports` - Content reports
 - `audit_logs` - Admin action logs
+- `refresh_tokens` - Session refresh tokens with rotation support
+
+## Security & Authentication
+
+Chirp uses a production-grade authentication system:
+- **Dual-Token JWT**: Short-lived Access Tokens (15m) and long-lived Refresh Tokens (30d).
+- **Token Rotation**: Refresh tokens are rotated on every use to prevent reuse attacks.
+- **Revocation**: Supports revoking specific tokens or all user tokens on security events.
+- **RBAC**: Centralized Role-Based Access Control middleware enforcing permissions across all gRPC handlers.
+- **Cleanup**: Automatic background service purges expired and revoked tokens periodically.
 
 ## Development
 
@@ -245,7 +256,7 @@ pnpm run db:seed
 
 The API uses gRPC with the following services:
 
-- `AuthService` - Authentication (login, register, validate session)
+- `AuthService` - Authentication (login, register, validate session, refresh token)
 - `UsersService` - User management and profiles
 - `PostsService` - Post CRUD operations
 - `CommentsService` - Comment operations

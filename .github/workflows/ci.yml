@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'feat/*' ]
   pull_request:
     branches: [ main, master ]
 
@@ -30,6 +30,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify Protos
+        run: |
+          pnpm run proto:generate
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Error: Generated proto files are out of sync. Run 'pnpm run proto:generate' and commit the changes."
+            git status --porcelain
+            exit 1
+          fi
 
       - name: Turbo Cache
         uses: dtinth/setup-github-actions-cache@v2

@@ -1,12 +1,16 @@
 import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 import { startGrpcServer } from "./grpc/server";
+import { TokenCleanupService } from "./services/auth/cleanup.service";
 
 const GRPC_PORT = Number(process.env.GRPC_PORT) || 50051;
 const HTTP_PORT = Number(process.env.HTTP_PORT) || 3001;
 
 // Start gRPC server first — health check must not report ok until gRPC is ready
 const grpcServer = await startGrpcServer(GRPC_PORT);
+
+// Start background services
+TokenCleanupService.startPeriodicCleanup();
 
 // Start Elysia HTTP server for health checks (only after gRPC is bound)
 const app = new Elysia({ adapter: node() })
